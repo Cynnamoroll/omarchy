@@ -1856,7 +1856,7 @@ Item {
     // before it maps (see BarModel.cutoutPending), so it maps at its floor
     // instead of growing once the windows are laid out. The wait ends once, for
     // good: when the mode settles it, or after two seconds without one.
-    visible: cutoutWaitOver || !cutoutPending
+    visible: cutoutWaitOver
     // An explicit zone instead of Auto, so it moves with the surface's
     // thickness in the same commit (settle below).
     exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
@@ -1891,7 +1891,12 @@ Item {
 
     readonly property bool cutoutPending: BarModel.cutoutPending(root.displayCutouts, root.position, screen.name, screen.width, screen.height, screen.devicePixelRatio, panelMode)
     property bool cutoutWaitOver: false
-    onCutoutPendingChanged: if (!cutoutPending) cutoutWaitOver = true
+    // Mapping a Quickshell window can notify its screen binding synchronously.
+    // Let the mode and cutout bindings settle before mapping from their change.
+    function finishCutoutWaitWhenReady() {
+      if (!cutoutPending) cutoutWaitOver = true
+    }
+    onCutoutPendingChanged: if (!cutoutPending) Qt.callLater(barWindow.finishCutoutWaitWhenReady)
 
     Timer {
       interval: 2000
@@ -1963,7 +1968,7 @@ Item {
       }
     }
 
-    Component.onCompleted: if (!cutoutPending) cutoutWaitOver = true
+    Component.onCompleted: Qt.callLater(barWindow.finishCutoutWaitWhenReady)
     onThicknessChanged: followLater.restart()
     Connections {
       target: root

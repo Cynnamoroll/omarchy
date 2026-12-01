@@ -503,6 +503,14 @@ assertEqual(
 )
 JS
 
+if command -v quickshell >/dev/null && command -v dbus-run-session >/dev/null; then
+  ulimit -c 0
+  python3 "$SHELL_TEST_DIR/fixtures/bar-cutout/run.py" "$ROOT" || fail "notched bar maps without a QML binding loop"
+  pass "notched bar maps when the mode arrives or the wait expires"
+else
+  skip "Quickshell or dbus-run-session unavailable; skipping bar cutout bindings"
+fi
+
 put_tmp=$(mktemp -d)
 trap 'rm -rf "$put_tmp"' EXIT
 mkdir -p "$put_tmp/bin"

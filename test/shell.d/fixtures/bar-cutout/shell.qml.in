@@ -1,0 +1,42 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import "BarModel.js" as BarModel
+
+ShellRoot {
+  id: root
+  readonly property var displayCutouts: [{ connector: "eDP", width: 1920, height: 1080, top: 64 }]
+  readonly property string position: "top"
+@modeFunction@
+
+  // Offscreen Quickshell has no PanelWindow backend. FloatingWindow shares
+  // the window proxy, including screen notifications during its first map.
+  FloatingWindow {
+    id: barWindow
+    screen: Quickshell.screens[0]
+    implicitWidth: 300
+    implicitHeight: 48
+@visibility@
+@bindings@
+@completion@
+  }
+
+  Timer {
+    interval: 120
+    running: true
+    repeat: true
+    onTriggered: {
+      const screen = barWindow.screen
+      const floor = BarModel.notchFloor(root.displayCutouts, root.position, screen.name, screen.width,
+        screen.height, screen.devicePixelRatio, barWindow.panelMode, 0)
+      console.log("CUTOUT", barWindow.cutoutPending, barWindow.visible, floor)
+      Hyprland.refreshMonitors()
+    }
+  }
+
+  Timer {
+    interval: 2800
+    running: true
+    onTriggered: Qt.quit()
+  }
+}
