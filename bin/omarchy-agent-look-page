@@ -14,6 +14,12 @@
 # the URL fragment, as omarchy-games-vibes-launch does, so a game from the omarchy-make-game
 # template shows in that theme. Prints the screenshot's path and exits 1 when
 # the page logged errors.
+#
+# Chrome always keeps its sandbox: where it can't start with one, as in a
+# container or an agent's sandbox without user namespaces, the look fails
+# rather than render the page unconfined, since a local page can still load
+# anything from the web. OMARCHY_LOOK_PAGE_NO_SANDBOX=1 lets Chrome run
+# without it there, with a warning each time.
 
 set -uo pipefail
 
@@ -199,9 +205,15 @@ function keyEvent(name) {
 }
 
 (async () => {
-  const browser = (await launch(true)) || (await launch(false));
+  const unsandboxedAllowed = process.env.OMARCHY_LOOK_PAGE_NO_SANDBOX === "1";
+  let browser = await launch(true);
+  if (!browser && unsandboxedAllowed) {
+    browser = await launch(false);
+    if (browser) console.log("unsandboxed");
+  }
   if (!browser) {
-    console.log("launch failed: Chrome didn't start");
+    console.log(unsandboxedAllowed ? "launch failed: Chrome didn't start"
+      : "launch failed: Chrome didn't start with its sandbox; OMARCHY_LOOK_PAGE_NO_SANDBOX=1 runs it without one, for pages you trust");
     await cleanup();
     process.exit(3);
   }
@@ -287,10 +299,13 @@ function keyEvent(name) {
 JS
 status=$?
 errors=$(grep '^error: ' "$log" | sed 's/^error: //' | head -20)
+if grep -qx 'unsandboxed' "$log"; then
+  echo "Warning: Chrome ran without its sandbox (OMARCHY_LOOK_PAGE_NO_SANDBOX=1)" >&2
+fi
 
 if [[ ! -s $out ]]; then
   echo "Chrome produced no screenshot (exit $status)" >&2
-  grep -v '^error: ' "$log" | head -5 >&2
+  grep -v -e '^error: ' -e '^unsandboxed$' "$log" | head -5 >&2
   rm -f "$log"
   exit 1
 fi
